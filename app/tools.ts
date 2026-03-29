@@ -18,7 +18,29 @@ export const tools: OpenAI.Chat.Completions.ChatCompletionTool[] = [
                 required: ["file_path"]
             }
         }
-    }]
+    },
+    {
+        type: "function",
+        function: {
+            name: "Write",
+            description: "Write content to a file",
+            parameters: {
+                type: "object",
+                required: ["file_path", "content"],
+                properties: {
+                    file_path: {
+                        type: "string",
+                        description: "The path of the file to write to"
+                    },
+                    content: {
+                        type: "string",
+                        description: "The content to write to the file"
+                    }
+                }
+            }
+        }
+    }
+]
 
 const ReadCallSchema = z.object({
 
@@ -43,10 +65,39 @@ const ReadCallSchema = z.object({
         ),
 });
 
+const WriteCallSchema = z.object({
+
+    name: z.literal("Write"),
+    arguments: z
+        .string()
+        .transform((str, ctx) => {
+            try {
+                return JSON.parse(str);
+            } catch {
+                ctx.addIssue({
+                    code: "custom",
+                    message: "Invalid JSON",
+                });
+                return z.NEVER;
+            }
+        })
+        .pipe(
+            z.object({
+                file_path: z.string(),
+                content: z.string(),
+            })
+        ),
+});
+
+
 const toolCallSchema = z.object({
     id: z.string(),
     type: z.string(),
-    function: ReadCallSchema
+    function: z.discriminatedUnion("name", [
+        ReadCallSchema,
+        WriteCallSchema,
+    ]),
+
 })
 
 
@@ -60,11 +111,29 @@ export const readTool = async (args: { file_path: string }) => {
     }
 }
 
+export const writeTool = async (args: { file_path: string, content: string }) => {
+    const { file_path, content } = args;
+    try {
+        const res = await Bun.write(file_path, content);
+        return `Successfully wrote ${res} bytes to ${file_path}`;
+    } catch (error) {
+        return `Error writing file: ${error}`;
+    }
+}
+
 export const toolHandlers = {
     Read: readTool,
+    Write: writeTool,
+
 };
 
 export const executeTool = async (toolCall: OpenAI.Chat.Completions.ChatCompletionMessageToolCall) => {
     const parseResult = toolCallSchema.parse(toolCall);
-    return toolHandlers[parseResult.function.name](parseResult.function.arguments);
+
+    switch (parseResult.function.name) {
+        case "Read":
+            return toolHandlers.Read(parseResult.function.arguments);
+        case "Write":
+            return toolHandlers.Write(parseResult.function.arguments);
+    }
 }
