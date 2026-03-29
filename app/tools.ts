@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { z } from "zod"
+import { $ } from "bun"
 
 export const tools: OpenAI.Chat.Completions.ChatCompletionTool[] = [
     {
@@ -39,6 +40,22 @@ export const tools: OpenAI.Chat.Completions.ChatCompletionTool[] = [
                 }
             }
         }
+    }, {
+        type: "function",
+        function: {
+            name: "Bash",
+            description: "Execute a shell command",
+            parameters: {
+                type: "object",
+                required: ["command"],
+                properties: {
+                    command: {
+                        type: "string",
+                        description: "The command to execute"
+                    }
+                }
+            }
+        }
     }
 ]
 
@@ -64,6 +81,30 @@ const ReadCallSchema = z.object({
             })
         ),
 });
+
+const BashCallSchema = z.object({
+
+    name: z.literal("Bash"),
+    arguments: z
+        .string()
+        .transform((str, ctx) => {
+            try {
+                return JSON.parse(str);
+            } catch {
+                ctx.addIssue({
+                    code: "custom",
+                    message: "Invalid JSON",
+                });
+                return z.NEVER;
+            }
+        })
+        .pipe(
+            z.object({
+                command: z.string(),
+            })
+        ),
+});
+
 
 const WriteCallSchema = z.object({
 
@@ -96,10 +137,23 @@ const toolCallSchema = z.object({
     function: z.discriminatedUnion("name", [
         ReadCallSchema,
         WriteCallSchema,
+        BashCallSchema
     ]),
 
 })
 
+export const bashTool = async (args: { command: string }) => {
+    const { command } = args;
+    try {
+        const { stdout, stderr } = await $`${command}`;
+        if (stderr) {
+            return `Error executing command: ${stderr}`;
+        }
+        return stdout.toString();
+    } catch (error) {
+        return `Error executing command: ${error}`;
+    }
+}
 
 export const readTool = async (args: { file_path: string }) => {
     const { file_path } = args;
@@ -124,6 +178,7 @@ export const writeTool = async (args: { file_path: string, content: string }) =>
 export const toolHandlers = {
     Read: readTool,
     Write: writeTool,
+    Bash: bashTool
 
 };
 
@@ -135,5 +190,7 @@ export const executeTool = async (toolCall: OpenAI.Chat.Completions.ChatCompleti
             return toolHandlers.Read(parseResult.function.arguments);
         case "Write":
             return toolHandlers.Write(parseResult.function.arguments);
+        case "Bash":
+            return toolHandlers.Bash(parseResult.function.arguments);
     }
 }
