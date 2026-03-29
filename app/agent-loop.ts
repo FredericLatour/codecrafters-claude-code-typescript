@@ -27,6 +27,7 @@ export async function agentLoop(client: OpenAI, prompt: string) {
             for (const tool_call of tool_calls) {
                 const tool_output = await executeTool(tool_call);
                 context.push({ role: "tool", tool_call_id: tool_call.id, content: tool_output });
+                console.dir(message, { depth: null, colors: true });
             }
         } else {
             output = message.content;
