@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import { executeTool } from "./tools";
+import { executeTool, tools } from "./tools";
 
 export async function agentLoop(client: OpenAI, prompt: string) {
     const context: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [];
@@ -11,6 +11,7 @@ export async function agentLoop(client: OpenAI, prompt: string) {
         const response = await client.chat.completions.create({
             model: "anthropic/claude-haiku-4.5",
             messages: context,
+            tools
         });
 
         if (!response.choices || response.choices.length === 0) {

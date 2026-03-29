@@ -3,6 +3,8 @@ import OpenAI from "openai";
 import { agentLoop } from "./agent-loop";
 import * as toolsModule from "./tools";
 
+const expectedTools = toolsModule.tools;
+
 describe("agentLoop", () => {
     afterEach(() => {
         mock.restore();
@@ -57,6 +59,7 @@ describe("agentLoop", () => {
         expect(requests[0]).toEqual({
             model: "anthropic/claude-haiku-4.5",
             messages: [{ role: "user", content: "hello" }],
+            tools: expectedTools,
         });
     });
 
@@ -125,6 +128,7 @@ describe("agentLoop", () => {
                 { role: "user", content: "read the file" },
                 { role: "tool", tool_call_id: "call_123", content: "tool output" },
             ],
+            tools: expectedTools,
         });
     });
 });
