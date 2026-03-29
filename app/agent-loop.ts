@@ -20,6 +20,7 @@ export async function agentLoop(client: OpenAI, prompt: string) {
 
         const message = response.choices[0].message;
         context.push(message);
+        console.error("Your Prog - debug:", message);
         const tool_calls = message.tool_calls;
 
         if (tool_calls && tool_calls.length > 0) {
