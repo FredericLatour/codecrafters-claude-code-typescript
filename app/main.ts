@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import { executeTool, tools } from "./tools";
+import { agentLoop } from "./agent-loop";
 
 
 
@@ -21,28 +21,11 @@ async function main() {
     baseURL: baseURL,
   });
 
-  const response = await client.chat.completions.create({
-    model: "anthropic/claude-haiku-4.5",
-    messages: [{ role: "user", content: prompt }],
-    tools
-  });
-
-  if (!response.choices || response.choices.length === 0) {
-    throw new Error("no choices in response");
-  }
-
-  const firstChoice = response.choices[0];
-  const tool_call = firstChoice.message.tool_calls?.[0];
-
+  const response = await agentLoop(client, prompt);
+  console.log(response);
 
   // You can use print statements as follows for debugging, they'll be visible when running tests.
   // console.error("Logs from your program will appear here!");
-
-  if (!tool_call) {
-    console.log(firstChoice.message.content);
-  } else {
-    console.log(await executeTool(tool_call));
-  }
 
 }
 
