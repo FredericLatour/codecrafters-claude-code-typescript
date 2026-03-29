@@ -32,7 +32,7 @@ describe("agentLoop", () => {
     it("returns the assistant content when no tool call is needed", async () => {
         const requests: unknown[] = [];
         const create = mock(async (request: unknown) => {
-            requests.push(request);
+            requests.push(structuredClone(request));
 
             return {
                 choices: [
@@ -66,7 +66,7 @@ describe("agentLoop", () => {
     it("adds tool results to the context and continues until the assistant responds", async () => {
         const requests: unknown[] = [];
         const create = mock(async (request: unknown) => {
-            requests.push(request);
+            requests.push(structuredClone(request));
 
             if (requests.length === 1) {
                 return {
@@ -126,6 +126,19 @@ describe("agentLoop", () => {
             model: "anthropic/claude-haiku-4.5",
             messages: [
                 { role: "user", content: "read the file" },
+                {
+                    content: null,
+                    tool_calls: [
+                        {
+                            id: "call_123",
+                            type: "function",
+                            function: {
+                                name: "Read",
+                                arguments: JSON.stringify({ file_path: "./README.md" }),
+                            },
+                        },
+                    ],
+                },
                 { role: "tool", tool_call_id: "call_123", content: "tool output" },
             ],
             tools: expectedTools,
