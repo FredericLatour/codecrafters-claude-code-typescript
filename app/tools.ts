@@ -144,15 +144,11 @@ const toolCallSchema = z.object({
 
 export const bashTool = async (args: { command: string }) => {
     const { command } = args;
-    try {
-        const { stdout, stderr } = await $`sh -c ${command}`.cwd(process.cwd());
-        if (stderr) {
-            return `Error executing command: ${stderr}`;
-        }
-        return stdout.toString();
-    } catch (error) {
-        return `Error executing command: ${error}`;
+    const { stdout, stderr, exitCode } = await $`sh -c ${command}`.cwd(process.cwd()).nothrow();
+    if (exitCode !== 0) {
+        return `Command exited with code ${exitCode}: ${stderr}`;
     }
+    return stdout.toString();
 }
 
 export const readTool = async (args: { file_path: string }) => {
